@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>File Search</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1d2330; --muted: #667085; --line: #e3e6eb;
+    --accent: #2457d6; --accent-soft: #e8eefc; --chip: #eef0f3; --ok: #127a4a; --warn: #b45309; --bad: #c0362c;
+    --warn-soft: #fdf3e2; --bad-soft: #fdeceb; --ok-soft: #e7f6ee;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111418; --card: #1a1f26; --text: #e6e9ee; --muted: #98a2b3; --line: #2a313b;
+            --accent: #7aa2ff; --accent-soft: #1f2a44; --chip: #232a33; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+            --warn-soft: #2e2615; --bad-soft: #321a1a; --ok-soft: #14291e; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 "Segoe UI", system-ui, sans-serif; }
+  header { position: sticky; top: 0; background: var(--bg); padding: 14px 16px 0; border-bottom: 1px solid var(--line); z-index: 2; }
+  .wrap { max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 18px; margin: 0 0 10px; font-weight: 600; }
+  nav { display: flex; gap: 2px; overflow-x: auto; margin-top: 10px; }
+  nav a { padding: 8px 12px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; font-size: 14px; }
+  nav a.on { color: var(--text); border-color: var(--accent); font-weight: 600; }
+  nav a .n { font-size: 11.5px; background: var(--chip); border-radius: 999px; padding: 0 6px; margin-left: 4px; }
+  #q { width: 100%; padding: 12px 14px; font-size: 17px; border: 1px solid var(--line); border-radius: 10px;
+       background: var(--card); color: var(--text); outline: none; }
+  #q:focus { border-color: var(--accent); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .chip { border: 1px solid var(--line); background: var(--chip); color: var(--text); padding: 4px 10px;
+          border-radius: 999px; cursor: pointer; font-size: 13px; }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #stats { color: var(--muted); font-size: 12.5px; margin-top: 8px; }
+  main { padding: 14px 16px 40px; }
+  .res { display: grid; grid-template-columns: 120px 1fr; gap: 14px; background: var(--card); border: 1px solid var(--line);
+         border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+  .thumb { width: 120px; height: 84px; border-radius: 8px; background: var(--chip); display: flex; align-items: center;
+           justify-content: center; overflow: hidden; color: var(--muted); font-size: 12px; text-align: center; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .name { font-weight: 600; word-break: break-all; }
+  .summary { margin: 3px 0 4px; }
+  .meta, .path { color: var(--muted); font-size: 12.5px; word-break: break-all; }
+  .kw span, .tag { display: inline-block; background: var(--accent-soft); color: var(--accent); border-radius: 6px;
+             padding: 0 6px; margin: 2px 4px 0 0; font-size: 12px; }
+  .tag.bad { background: var(--bad-soft); color: var(--bad); } .tag.warn { background: var(--warn-soft); color: var(--warn); }
+  .tag.ok { background: var(--ok-soft); color: var(--ok); }
+  .why { font-size: 11.5px; color: var(--ok); margin-left: 6px; font-weight: 500; }
+  .btns { margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; }
+  button.b { border: 1px solid var(--line); background: var(--chip); color: var(--text); border-radius: 7px;
+             padding: 3px 10px; cursor: pointer; font-size: 12.5px; }
+  button.b:hover { border-color: var(--accent); } button.b.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.b.danger:hover { border-color: var(--bad); color: var(--bad); }
+  .empty { color: var(--muted); text-align: center; padding: 40px 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+  .card h3 { margin: 0 0 6px; font-size: 14.5px; }
+  .row { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: start; padding: 6px 0; border-top: 1px solid var(--line); }
+  .row:first-of-type { border-top: 0; }
+  .lead { color: var(--muted); margin: 0 0 12px; font-size: 13.5px; }
+  .bar { height: 10px; background: var(--chip); border-radius: 6px; overflow: hidden; margin: 6px 0 2px; }
+  .bar i { display: block; height: 100%; background: var(--accent); }
+  .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+  #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
+           padding: 8px 14px; border-radius: 8px; font-size: 13.5px; display: none; z-index: 5; }
+  @media (max-width: 560px) { .res { grid-template-columns: 1fr; } .thumb { width: 100%; height: 140px; } }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>🔎 File Search</h1>
+  <div id="searchbar">
+    <input id="q" placeholder="Search by name, meaning or text inside screenshots — e.g. “mongodb error”, “my resume”" autofocus>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div id="stats"></div>
+  <nav id="nav">
+    <a href="#search">Search</a><a href="#dups">Duplicates</a><a href="#look">Look-alikes</a><a href="#versions">Versions</a>
+    <a href="#suggest">Suggestions</a><a href="#private">Private info</a><a href="#unsaved">Unsaved work</a><a href="#disk">Disk</a>
+  </nav>
+</div></header>
+<main><div class="wrap" id="out"><div class="empty">Loading…</div></div></main>
+<div id="toast"></div>
+<script>
+const TYPES = ['All', 'Screenshot', 'Image', 'PDF', 'Word', 'PowerPoint', 'Excel / Data', 'Text / Notes', 'Code', 'Video', 'Audio', 'Archive'];
+let type = '', timer = null, seq = 0;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const isImg = n => /\.(png|jpe?g|gif|bmp|webp)$/i.test(n);
+const size = b => b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+const when = t => t ? new Date(t * 1000).toLocaleString(undefined, {day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'}) : '';
+const thumb = (name, path, label) => `<div class="thumb">${isImg(name) ? `<img loading="lazy" src="/api/thumb?path=${encodeURIComponent(path)}" alt="">` : esc(label)}</div>`;
+const fileBtns = p => `<button class="b" data-a="open" data-p="${esc(p)}">Open</button><button class="b" data-a="reveal" data-p="${esc(p)}">Show in folder</button>`;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 3500); }
+async function post(route, body) {
+  const r = await fetch('/api/' + route, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || 'failed'); return j;
+}
+const get = u => fetch(u).then(r => r.json());
+
+$('#chips').innerHTML = TYPES.map(t => `<button class="chip${t === 'All' ? ' on' : ''}" data-t="${t}">${t}</button>`).join('');
+$('#chips').onclick = e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b));
+  type = b.dataset.t === 'All' ? '' : b.dataset.t; runSearch();
+};
+$('#q').oninput = () => { if (location.hash && location.hash !== '#search') location.hash = '#search'; clearTimeout(timer); timer = setTimeout(runSearch, 250); };
+
+// ---------------------------------------------------------------- search
+async function runSearch() {
+  const my = ++seq, q = $('#q').value;
+  const r = await get(`/api/search?q=${encodeURIComponent(q)}&type=${encodeURIComponent(type)}`);
+  if (my !== seq || view() !== 'search') return;
+  $('#out').innerHTML = !r.length ? '<div class="empty">Nothing found.</div>' : r.map(x => `
+    <div class="res">${thumb(x.name, x.path, x.type)}
+      <div>
+        <div class="name">${esc(x.name)}${q ? `<span class="why">matched: ${esc(x.why)}</span>` : ''}</div>
+        <div class="summary">${esc(x.summary)}</div>
+        <div class="kw">${x.keywords.split(',').filter(k => k.trim()).map(k => `<span>${esc(k.trim())}</span>`).join('')}
+          ${x.sensitive ? `<span class="tag bad">🔒 ${esc(x.sensitive)}</span>` : ''}</div>
+        <div class="meta">${esc(x.type)} · ${size(x.size)} · modified ${when(x.modified)}${x.project ? ' · project ' + esc(x.project) : ''}</div>
+        <div class="path">${esc(x.path)}</div>
+        <div class="btns">${fileBtns(x.path)}</div>
+      </div>
+    </div>`).join('');
+}
+
+// ---------------------------------------------------------------- groups (duplicates / look-alikes / versions)
+const GROUP_TEXT = {
+  dup: ['Exact duplicates', 'Same content saved more than once. The ✓ copy is the one to keep (in an organised folder, or the newest). “Recycle” sends an extra copy to the Recycle Bin — you can restore it from there.'],
+  look: ['Look-alike pictures', 'Pictures that look (almost) the same — resized, re-saved or near-identical screenshots. Nothing is removed from here; open them and decide.'],
+  version: ['Versions of the same document', 'Several saves of one document under slightly different names. The newest is marked ✓.'],
+};
+async function showGroups(kind) {
+  $('#out').innerHTML = '<div class="empty">Loading…</div>';
+  const d = await get('/api/groups?kind=' + kind);
+  const [title, lead] = GROUP_TEXT[kind];
+  const head = `<p class="lead"><b>${title}:</b> ${d.total_groups.toLocaleString()} groups${kind === 'dup' ? ` · ${size(d.total_waste)} in extra copies` : ''}. ${lead}</p>`;
+  if (!d.groups.length) { $('#out').innerHTML = head + '<div class="empty">Nothing found (the daily check may not have run yet).</div>'; return; }
+  $('#out').innerHTML = head + d.groups.map(g => `
+    <div class="card"><h3>${kind === 'version' ? esc(g.note) : esc(g.files[0].name)} <span class="meta">· ${g.files.length} files${kind === 'dup' ? ' · ' + size(g.waste) + ' extra' : ''}</span></h3>
+      ${g.files.map(f => `<div class="row" data-path="${esc(f.path)}">
+        <div>${f.keep ? '<span class="tag ok">✓</span>' : ''}</div>
+        <div><div class="name" style="font-weight:500">${esc(f.name)}</div>
+          <div class="meta">${size(f.size)} · ${when(f.modified)}${f.in_project ? ' · inside a code project' : ''}</div>
+          <div class="path">${esc(f.path)}</div></div>
+        <div class="btns">${fileBtns(f.path)}${kind === 'dup' && !f.keep && !f.in_project ? `<button class="b danger" data-a="recycle" data-p="${esc(f.path)}">Recycle</button>` : ''}</div>
+      </div>`).join('')}
+    </div>`).join('');
+}
+
+// ---------------------------------------------------------------- suggestions
+async function showSuggest() {
+  const d = await get('/api/suggestions');
+  const by = {};
+  d.items.forEach(x => (by[x.dest] = by[x.dest] || []).push(x));
+  const groups = Object.entries(by).map(([dest, items]) => `
+    <div class="card"><h3>→ ${esc(dest)} <span class="meta">· ${items.length} files</span></h3>
+      <div class="toolbar"><label><input type="checkbox" class="all" checked> select all</label>
+        <button class="b primary" data-a="move-selected">Move selected here</button></div>
+      ${items.map(x => `<div class="row"><div><input type="checkbox" class="pick" value="${esc(x.path)}" checked></div>
+        <div><div class="name" style="font-weight:500">${esc(x.name)} <span class="tag">${esc(x.why)}</span></div>
+          <div class="summary meta">${esc(x.summary)}</div><div class="path">now in ${esc(x.folder)}</div></div>
+        <div class="btns">${fileBtns(x.path)}</div></div>`).join('')}
+    </div>`).join('');
+  const moves = d.moves.length ? `<div class="card"><h3>Recent moves <span class="meta">· you can undo any of them</span></h3>
+    ${d.moves.map(m => `<div class="row"><div></div><div><div class="path">${esc(m.src)}<br>→ ${esc(m.dst)}</div><div class="meta">${when(m.at)}</div></div>
+      <div class="btns"><button class="b" data-a="undo" data-id="${m.id}">Undo</button></div></div>`).join('')}</div>` : '';
+  $('#out').innerHTML = `<p class="lead"><b>Folder suggestions</b> for loose files on your Desktop, in Downloads and in drive roots. Nothing moves until you press the button; every move can be undone below. Names are never changed.</p>`
+    + (groups || '<div class="empty">No suggestions right now — your loose files look fine.</div>') + moves;
+}
+
+// ---------------------------------------------------------------- private info
+async function showPrivate() {
+  const d = await get('/api/sensitive');
+  $('#out').innerHTML = `<p class="lead"><b>Private info:</b> ${d.length.toLocaleString()} files seem to contain passwords, API keys, ID/bank/card numbers or OTPs.
+    Only the <i>kind</i> is recorded — the values themselves are never stored or shown. Consider deleting screenshots of OTPs/cards and moving keys out of code.</p>`
+    + (d.length ? d.map(x => `<div class="res">${thumb(x.name, x.path, '🔒')}
+      <div><div class="name">${esc(x.name)}</div>
+        <div class="kw">${x.kinds.split(',').map(k => `<span class="tag bad">${esc(k.trim())}</span>`).join('')}</div>
+        <div class="summary meta">${esc(x.summary)}</div><div class="path">${esc(x.path)}</div>
+        <div class="btns">${fileBtns(x.path)}</div></div></div>`).join('') : '<div class="empty">Nothing found.</div>');
+}
+
+// ---------------------------------------------------------------- unsaved work
+async function showUnsaved() {
+  const d = await get('/api/unsaved');
+  const repos = d.repos.map(r => `<div class="card"><h3>${esc(r.name)} <span class="tag ${r.level === 'high' ? 'bad' : 'warn'}">${r.level === 'high' ? 'at risk' : 'check'}</span>
+      ${r.branch ? `<span class="meta">· branch ${esc(r.branch)}</span>` : ''}</h3>
+      ${r.problems.map(p => `<div>• ${esc(p)}</div>`).join('')}<div class="path">${esc(r.root)}</div>
+      <div class="btns"><button class="b" data-a="reveal-folder" data-p="${esc(r.root)}">Open folder</button></div></div>`).join('');
+  const local = d.local_only.slice(0, 25).map(f => `<div class="row"><div></div><div class="path" style="color:var(--text)">${esc(f.folder)}</div>
+      <div class="meta">${f.files} docs · ${f.mb} MB</div></div>`).join('');
+  $('#out').innerHTML = `<p class="lead"><b>Unsaved work:</b> code projects with uncommitted or unpushed changes, or no GitHub copy at all — and folders of documents that exist only on this laptop.</p>`
+    + (repos || '<div class="card">All git projects are committed and pushed. 👍</div>')
+    + `<div class="card"><h3>Documents not backed up <span class="meta">· outside ${d.backed_up_roots.map(esc).join(', ')}</span></h3>${local || '<div class="meta">None.</div>'}</div>`;
+}
+
+// ---------------------------------------------------------------- disk
+async function showDisk() {
+  const d = await get('/api/disk');
+  const drives = Object.entries(d.drives).map(([k, v]) => {
+    const used = 100 * (v.total - v.free) / v.total, low = v.free / 1073741824 < d.low_limits_gb[k];
+    return `<div class="card"><h3>${k}: ${size(v.free)} free of ${size(v.total)} ${low ? '<span class="tag bad">almost full</span>' : ''}</h3>
+      <div class="bar"><i style="width:${used.toFixed(0)}%"></i></div><div class="meta">Alert when below ${d.low_limits_gb[k]} GB free</div></div>`;
+  }).join('');
+  const days = d.history.filter(h => h.drive === 'C').map(h => h.day);
+  $('#out').innerHTML = `<p class="lead"><b>Disk:</b> free space is checked every 30 minutes; a Windows pop-up warns you when a drive gets low. A full report is made on the 1st of every month.</p>`
+    + drives + `<div class="card"><h3>Monthly report</h3>${d.reports.length ? `<a href="/report" target="_blank">Open the latest report (${esc(d.reports[d.reports.length - 1].replace('.html', ''))})</a>` : 'No report yet.'}
+      <div class="meta">History: ${days.length} day(s) recorded${days.length ? ' since ' + esc(days[0]) : ''}.</div></div>`
+    + `<div class="toolbar"><button class="b" data-a="refresh">Re-check duplicates, versions, suggestions and git now</button></div>`;
+}
+
+// ---------------------------------------------------------------- routing + actions
+const view = () => (location.hash || '#search').slice(1);
+const VIEWS = {search: runSearch, dups: () => showGroups('dup'), look: () => showGroups('look'), versions: () => showGroups('version'),
+               suggest: showSuggest, private: showPrivate, unsaved: showUnsaved, disk: showDisk};
+function route() {
+  const v = VIEWS[view()] ? view() : 'search';
+  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + v));
+  $('#searchbar').style.display = v === 'search' ? '' : 'none';
+  VIEWS[v]().catch(e => $('#out').innerHTML = `<div class="empty">Could not load: ${esc(e.message)}</div>`);
+}
+window.onhashchange = route;
+
+$('#out').onclick = async e => {
+  if (e.target.classList.contains('all')) { e.target.closest('.card').querySelectorAll('.pick').forEach(c => c.checked = e.target.checked); return; }
+  const b = e.target.closest('button.b'); if (!b) return;
+  const a = b.dataset.a, p = b.dataset.p;
+  try {
+    if (a === 'open' || a === 'reveal') await post(a, {path: p});
+    else if (a === 'reveal-folder') await post('reveal', {path: p});
+    else if (a === 'recycle') {
+      if (!confirm('Send this extra copy to the Recycle Bin?\n\n' + p)) return;
+      await post('recycle', {path: p}); b.closest('.row').remove(); toast('Moved to Recycle Bin');
+    } else if (a === 'move-selected') {
+      const paths = [...b.closest('.card').querySelectorAll('.pick:checked')].map(c => c.value);
+      if (!paths.length) return;
+      const r = await post('move', {paths}); toast(`Moved ${r.moved} file(s)` + (r.failed.length ? ` · ${r.failed.length} failed` : '')); showSuggest();
+    } else if (a === 'undo') { await post('undo', {id: b.dataset.id}); toast('Moved back'); showSuggest(); }
+    else if (a === 'refresh') { await post('refresh', {}); toast('Started — takes a few minutes. Reload the tabs afterwards.'); }
+  } catch (err) { toast(err.message); }
+};
+
+async function stats() {
+  try {
+    const s = await get('/api/stats');
+    $('#stats').textContent = `${s.total.toLocaleString()} files · ${s.ai.toLocaleString()} AI summaries · `
+      + `${s.waiting.toLocaleString()} waiting for AI · AI ${s.ai_running ? 'running' : 'not running'}`;
+  } catch (e) { $('#stats').textContent = 'Tracker service not running'; }
+}
+route(); stats(); setInterval(stats, 15000);
+</script>
+</body>
+</html>
